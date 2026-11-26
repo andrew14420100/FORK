@@ -129,52 +129,78 @@ described in a comment where it is read.
 ## Keyboard and mouse
 
 The title only knows a gamepad, so the keyboard and the mouse are turned into
-one (beside any real pad, which keeps working). **Click in the window** to
-capture the mouse: the cursor is hidden and the mouse turns the camera.
-**F1** lets it go (and takes it again); so does switching to another window.
+one (beside any real pad, which keeps working), laid out as in a PC action
+game of this kind: one layout on foot, one in vehicles, one in aircraft, and
+general keys that hold in all three. **Click in the window** to capture the
+mouse: the cursor is hidden and the mouse turns the camera. **F1** lets it go
+(and takes it again); so does switching to another window.
 
-| Keyboard / mouse | Pad |
-|---|---|
-| W A S D | left stick (move) |
-| Mouse | right stick (camera) |
-| Left Alt (held) | left stick at half (walk) |
-| Left Shift | left stick click (L3, sprint in many titles) |
-| Left / right mouse button | RT / LT |
-| Middle mouse button, V | right stick click (R3) |
-| Mouse back / forward buttons | LB / RB |
-| Space, Enter | A |
-| Left Ctrl, Backspace | B |
-| R | X |
-| F | Y |
-| Q / E | LB / RB |
-| Z / C | LT / RT |
-| Arrows, mouse wheel up / down | D-pad |
-| Esc | Menu |
-| Tab, M | View |
+**F2** opens the menu over the picture (the title gets no input meanwhile):
+the mouse's settings (invert, sensitivity on foot, aiming, driving and
+flying, dead zone, response, smoothing) and a page of keys per layout, two keys
+per action, each with the pad button it presses, which is what the title's
+own prompts show. Arrows or W/S choose, Enter changes, Delete takes a key away,
+Esc goes back. Everything is kept in `input\controls.txt` under the data
+folder (`victory run` prints its path).
 
-Changing it (`-More @{...}` with `scripts\play.ps1`):
+The title cannot tell whether the player is in a vehicle: the layout follows
+the enter/exit key (F), and **F5** goes to the next one when it is wrong (a
+note at the top says which one is in use).
 
-| Switch | What it does |
-|---|---|
-| `VICTORY_KEYMAP=pc,Space=X,LShift=A,G=none` | Changes single keys of the layout above: `Key=Target`, comma separated; `none` takes a key's targets away. `VICTORY_KEYMAP=classic` is the older layout (I J K L for the camera, Enter/Backspace/X/Y for A/B/X/Y) |
-| `VICTORY_MOUSE_SENS=1.5` | Mouse sensitivity (default 1): the camera turns at its fastest when the mouse moves 1500 pixels a second divided by this |
-| `VICTORY_MOUSE_DEAD_ZONE=0.2` | The title's own stick dead zone, jumped over so that small movements turn the camera (0 to 0.9): raise it if slow movements do nothing, lower it if the camera drifts or jumps |
-| `VICTORY_MOUSE_CURVE=0.5` | How the stick follows the mouse's speed (0.5 undoes a title's squared stick curve; 1 is straight) |
-| `VICTORY_MOUSE_SMOOTH=40` | Milliseconds the mouse's speed is averaged over (0 for none) |
-| `VICTORY_MOUSE_INVERT=1` | Moving the mouse up looks down |
-| `VICTORY_MOUSE=0` | No mouse: it is never captured |
+| On foot | Key | Pad |
+|---|---|---|
+| Move | W A S D | left stick |
+| Sprint | Left Shift | A |
+| Jump / climb | Space | X |
+| Stealth | Left Ctrl | L3 |
+| Cover | Q | RB |
+| Enter vehicle | F | Y |
+| Reload / melee | R | B |
+| Fire / attack | left mouse button | RT |
+| Aim | right mouse button | LT |
+| Weapon wheel | Tab | LB |
+| Previous / next weapon | mouse wheel | D-pad left / right |
+| Flashlight | E | D-pad right |
+| Change camera | V | View |
+| Look behind | C | R3 |
+| Interaction menu | M | View |
+| Character wheel | Left Alt | D-pad down |
+| Special ability | Caps Lock | L3 + R3 |
+| Phone | Up arrow, middle mouse button | D-pad up |
 
-Key names: letters, digits, `Space`, `Enter`, `Esc`, `Tab`, `Back`, `Up`,
-`Down`, `Left`, `Right`, `LShift`, `RShift`, `LCtrl`, `RCtrl`, `LAlt`, `RAlt`,
-`CapsLock`, `F2` to `F12`, `Mouse1` to `Mouse5` (left, right, middle, back,
-forward), `WheelUp`, `WheelDown`, or a virtual key in hex (`0xC0`). Targets:
-`A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `LS`/`RS` (stick clicks), `Up`,
-`Down`, `Left`, `Right` (D-pad), `Menu`, `View`, `LUp`, `LDown`, `LLeft`,
-`LRight`, `RUp`, `RDown`, `RLeft`, `RRight` (the sticks), `Walk`.
+| In a vehicle | Key | Pad |
+|---|---|---|
+| Accelerate / brake, reverse | W / S | RT / LT |
+| Steer | A / D | left stick |
+| Lean forward / back | Left Shift / Left Ctrl | left stick |
+| Handbrake | Space | RB |
+| Exit vehicle | F | Y |
+| Drive-by | left mouse button | LB |
+| Horn | E, G | L3 |
+| Headlights | H | D-pad right |
+| Radio station / radio wheel | . or wheel down / Q or , | D-pad left |
+| Look behind | C | R3 |
+| Cinematic camera | R | B |
+| Change camera | V | View |
+| Bicycle sprint | Caps Lock | A |
 
-A mouse turns a console title's camera through its stick, so it is not as exact
-as in a PC game: the faster the mouse moves, the faster the camera turns, up to
-the title's own top speed.
+| In an aircraft | Key | Pad |
+|---|---|---|
+| Throttle up / down | W / S | RT / LT |
+| Yaw left / right | A / D | LB / RB |
+| Roll, pitch | numeric keypad 4 6, 8 5 | left stick |
+| Fire | left mouse button | A |
+| Landing gear | G | L3 |
+| Lights | H, E | D-pad right |
+| Exit | F | Y |
+
+General, in all three: Esc or P pause (Menu), Enter and Backspace accept and
+cancel in the title's menus (A, B), the arrows are the D-pad.
+
+`VICTORY_MOUSE=0` leaves the mouse out: it is never captured. A mouse turns a
+console title's camera through its stick, so it is not as exact as in a PC
+game: the faster the mouse moves, the faster the camera turns, up to the
+title's own top speed.
 
 ## What is different here
 

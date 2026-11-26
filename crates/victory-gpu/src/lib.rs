@@ -45,6 +45,7 @@ pub mod frame;
 mod book;
 #[cfg(windows)]
 mod host;
+pub mod overlay;
 #[cfg(windows)]
 mod indirect;
 #[cfg(windows)]

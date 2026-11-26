@@ -1,7 +1,8 @@
 //! `gameinput.dll`: input devices from the host. Gamepads come from XInput
 //! (host slots 0-3); the keyboard and the mouse drive one stand-in gamepad
-//! ([`keymap`]: W/A/S/D and mouse look by default), merged with the host's
-//! pads ([`one_pad`]). The keyboard is a device of its own too. A poll
+//! ([`keymap`]: layouts on foot, in vehicles and in aircraft, with a menu
+//! on F2, [`menu`]), merged with the host's pads ([`one_pad`]). The
+//! keyboard is a device of its own too. A poll
 //! thread turns host state into readings (a new one per change) and runs
 //! device callbacks on connect and disconnect.
 #![allow(non_snake_case)]
@@ -19,8 +20,11 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 mod keymap;
+mod menu;
+mod stand;
 
-use keymap::{Input, Keymap, Look, Looking, Mouse};
+use keymap::Mouse;
+use stand::Stand;
 
 use super::xasync::{E_INVALIDARG, E_NOTIMPL};
 use super::xgameruntime::{HRESULT, S_OK};
@@ -319,10 +323,10 @@ struct State {
     pending: Vec<Event>,
     /// Device callbacks running now: token and thread.
     running: Vec<(u64, ThreadId)>,
-    /// The mouse's speed, averaged.
-    looking: Looking,
-    /// Until when (µs) the last wheel turn up and down holds its target.
-    wheel_until: [u64; 2],
+    /// The keyboard and mouse's pad, and their menu.
+    stand: Stand,
+    /// What the presenter shows of them: the menu, and a note.
+    shown: (Option<menu::Screen>, Option<String>),
 }
 
 pub struct Hub {
@@ -333,9 +337,8 @@ pub struct Hub {
     source: Mutex<Box<dyn Source>>,
     /// The title sees one pad ([`one_pad`]).
     one_pad: bool,
-    /// What the keyboard and the mouse press on the stand-in pad.
-    keymap: Keymap,
-    look: Look,
+    /// The mouse is in use (`VICTORY_MOUSE`).
+    mouse: bool,
     state: Mutex<State>,
     /// A device callback returned.
     returned: Condvar,
@@ -359,7 +362,7 @@ fn now() -> u64 {
 }
 
 impl Hub {
-    fn new(source: Box<dyn Source>, one_pad: bool, keymap: Keymap, look: Look) -> &'static Hub {
+    fn new(source: Box<dyn Source>, one_pad: bool, stand: Stand) -> &'static Hub {
         let hub = Box::into_raw(Box::new(Hub {
             object: Object {
                 vtable: &INPUT,
@@ -368,15 +371,14 @@ impl Hub {
             devices: std::array::from_fn(Device::new),
             source: Mutex::new(source),
             one_pad,
-            keymap,
-            look,
+            mouse: mouse_enabled(),
             state: Mutex::new(State {
                 slots: Default::default(),
                 callbacks: Vec::new(),
                 pending: Vec::new(),
                 running: Vec::new(),
-                looking: Looking::default(),
-                wheel_until: [0; 2],
+                stand,
+                shown: (None, None),
             }),
             returned: Condvar::new(),
         }));
@@ -392,7 +394,8 @@ impl Hub {
 
     /// A hub over the host's input, polled from now on.
     fn start(source: Box<dyn Source>) -> &'static Hub {
-        let hub = Hub::new(source, one_pad(), Keymap::from_env(), Look::from_env());
+        let stand = Stand::load(mouse_enabled(), SETTINGS_FILE.get().cloned());
+        let hub = Hub::new(source, one_pad(), stand);
         hub.poll();
         std::thread::spawn(move || {
             loop {
@@ -412,7 +415,7 @@ impl Hub {
         let (pads, keys, mouse) = {
             let mut source = lock(&self.source);
             let pads: [_; PADS] = std::array::from_fn(|slot| source.pad(slot));
-            let mouse = if self.look.enabled {
+            let mouse = if self.mouse {
                 source.mouse()
             } else {
                 Mouse::default()
@@ -469,7 +472,12 @@ impl State {
         let devices = &hub.devices;
         let now = now();
         let mut events = std::mem::take(&mut self.pending);
-        let stand_in = self.stand_in(hub, &keys, mouse, now);
+        let held: Vec<u8> = keys.iter().map(|k| k.virtual_key).collect();
+        let step = self.stand.step(&held, mouse, mouse_captured(), now);
+        self.show(now);
+        let stand_in = step.pad;
+        // The menu's keys are not the title's.
+        let keys = if step.quiet { Vec::new() } else { keys };
         if hub.one_pad {
             let pad = pads.into_iter().flatten().fold(stand_in, merged);
             self.update(devices, FALLBACK, Some(Value::Pad(pad)), now, &mut events);
@@ -486,29 +494,30 @@ impl State {
         events
     }
 
-    /// The pad the keyboard and the mouse make.
-    fn stand_in(&mut self, hub: &Hub, keys: &[KeyState], mouse: Mouse, now: u64) -> PadState {
-        let hold = now + keymap::WHEEL_HOLD_US;
-        if mouse.wheel > 0 {
-            self.wheel_until[0] = hold;
-        } else if mouse.wheel < 0 {
-            self.wheel_until[1] = hold;
+    /// Hands the presenter the menu and the note, when they change.
+    fn show(&mut self, now: u64) {
+        use victory_gpu::overlay::{Board, Place, hide, show};
+        let shown = (self.stand.screen(), self.stand.note(now).map(str::to_owned));
+        if shown == self.shown {
+            return;
         }
-        let look = if hub.look.enabled {
-            self.looking.step(&hub.look, mouse.dx, mouse.dy, now)
-        } else {
-            (0.0, 0.0)
-        };
-        let wheel = self.wheel_until.map(|until| now < until);
-        hub.keymap.pad(
-            |input| match input {
-                Input::Key(vk) if keymap::MOUSE_BUTTONS.contains(&vk) => mouse.holds(vk),
-                Input::Key(vk) => keys.iter().any(|k| k.virtual_key == vk),
-                Input::WheelUp => wheel[0],
-                Input::WheelDown => wheel[1],
-            },
-            look,
-        )
+        match &shown.0 {
+            Some(screen) => show(Board {
+                lines: screen.lines.clone(),
+                chosen: screen.chosen,
+                place: Place::Middle,
+            }),
+            None => hide(Place::Middle),
+        }
+        match &shown.1 {
+            Some(note) => show(Board {
+                lines: vec![note.clone()],
+                chosen: None,
+                place: Place::Top,
+            }),
+            None => hide(Place::Top),
+        }
+        self.shown = shown;
     }
 
     /// Records a device's state: a reading when it changed, callbacks when
@@ -583,6 +592,20 @@ static HUB: LazyLock<&'static Hub> = LazyLock::new(|| Hub::start(host()));
 static CAPTURED: AtomicBool = AtomicBool::new(false);
 /// Wheel turns not yet polled, in the host's units (120 a notch).
 static WHEEL: AtomicI32 = AtomicI32::new(0);
+
+/// Where the keyboard and mouse settings are kept (`victory run` sets it,
+/// under the data folder); unset, they last as long as the run.
+static SETTINGS_FILE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Keeps the keyboard and mouse settings in `file`; before the title starts.
+pub fn use_settings_file(file: std::path::PathBuf) {
+    let _ = SETTINGS_FILE.set(file);
+}
+
+/// The mouse is in use unless `VICTORY_MOUSE=0`.
+fn mouse_enabled() -> bool {
+    !std::env::var("VICTORY_MOUSE").is_ok_and(|v| v.trim() == "0")
+}
 
 /// Whether the title's windows hide the cursor (the mouse is the camera).
 pub(crate) fn mouse_captured() -> bool {
@@ -1533,9 +1556,18 @@ mod tests {
     fn fake_with(one_pad: bool) -> (&'static Hub, Arc<Mutex<FakeHost>>) {
         let host = Arc::new(Mutex::new(FakeHost::default()));
         let source = Box::new(Fake(Arc::clone(&host)));
-        let hub = Hub::new(source, one_pad, Keymap::classic(), Look::default());
+        let hub = Hub::new(source, one_pad, test_stand());
         hub.poll();
         (hub, host)
+    }
+
+    fn test_stand() -> Stand {
+        let controls = menu::Controls {
+            settings: keymap::Settings::default(),
+            keymap: keymap::Keymap::default(),
+            mode: keymap::Mode::Foot,
+        };
+        Stand::new(controls, true, None)
     }
 
     fn key(virtual_key: u8) -> KeyState {
@@ -1724,7 +1756,7 @@ mod tests {
         register(hub, KEYBOARD_KIND, 2, &log);
         assert_eq!(*log.lock().unwrap(), [(KEYBOARD, STATUS_CONNECTED, 0)]);
 
-        let keys = vec![key(b'W'), key(0x0D), key(b'L'), key(b'C')];
+        let keys = vec![key(b'W'), key(0x0D), key(0x20), key(b'Q')];
         host.lock().unwrap().keys = keys.clone();
         hub.poll();
         let r = current(hub, KEYBOARD_KIND, KEYBOARD).unwrap();
@@ -1741,10 +1773,8 @@ mod tests {
         assert_eq!(
             pad(r),
             PadState {
-                buttons: A,
+                buttons: A | X | RIGHT_SHOULDER,
                 left_y: 1.0,
-                right_x: 1.0,
-                right_trigger: 1.0,
                 ..Default::default()
             }
         );
@@ -1788,7 +1818,7 @@ mod tests {
     fn the_mouse_turns_the_camera_and_pulls_the_triggers() {
         let host = Arc::new(Mutex::new(FakeHost::default()));
         let source = Box::new(Fake(Arc::clone(&host)));
-        let hub = Hub::new(source, true, Keymap::pc(), Look::default());
+        let hub = Hub::new(source, true, test_stand());
         hub.poll();
         let pad = |hub: &Hub| match &hub.state().slots[FALLBACK].history.back().unwrap().value {
             Value::Pad(p) => *p,
@@ -1805,10 +1835,10 @@ mod tests {
         hub.poll();
         let p = pad(hub);
         assert!(
-            p.right_x > Look::default().dead_zone && p.right_y == 0.0,
+            p.right_x > keymap::Look::default().dead_zone && p.right_y == 0.0,
             "{p:?}"
         );
-        assert_eq!((p.right_trigger, p.left_y, p.buttons), (1.0, 1.0, UP));
+        assert_eq!((p.right_trigger, p.left_y, p.buttons), (1.0, 1.0, LEFT));
         // The mouse at rest again: the stick comes back, the wheel's press
         // stays long enough for the title's next frame, then goes.
         host.lock().unwrap().keys.clear();

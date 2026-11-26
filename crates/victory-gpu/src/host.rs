@@ -3843,6 +3843,7 @@ pub(crate) mod awake;
 mod card_steps;
 #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 pub(crate) mod indirects;
+mod board;
 #[cfg(feature = "diagnostics")]
 mod panel;
 mod place;
@@ -9085,6 +9086,8 @@ struct Presenter {
     composer: Option<crate::compose::Composer>,
     #[cfg(feature = "diagnostics")]
     panel: panel::Panel,
+    /// The keyboard and mouse menu and its notes ([`crate::overlay`]).
+    boards: board::Boards,
 }
 
 /// The frame rate, shown in the window's caption every second and logged
@@ -9739,6 +9742,7 @@ impl Host {
             };
             #[cfg(feature = "diagnostics")]
             p.panel.draw(self, copy, &back, (width, height), format);
+            p.boards.draw(self, copy, &back, (width, height), format);
             #[cfg(not(feature = "diagnostics"))]
             let _ = frame;
             if composed {
@@ -9846,6 +9850,7 @@ impl Host {
                 composer: None,
                 #[cfg(feature = "diagnostics")]
                 panel: panel::Panel::new(),
+                boards: board::Boards::new(),
             })
         }
     }

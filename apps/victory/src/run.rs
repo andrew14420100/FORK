@@ -100,6 +100,10 @@ pub fn run(
     victory_hle::modules::files::mount_at('G', title_dir);
     let temp = cfg.data_subdir(&format!("{:08X}/temp", title.id))?;
     victory_hle::modules::files::mount_at('T', &temp);
+    // The keyboard and mouse settings (F2 in the title), kept between runs.
+    let input = cfg.data_subdir("input")?.join("controls.txt");
+    println!("controls       {}", input.display());
+    victory_hle::modules::gameinput::use_settings_file(input);
     victory_hle::runtime::set_title(victory_hle::runtime::Title { storage, ..title });
     victory_hle::console::set(match console {
         Console::SeriesX => victory_hle::console::Console::SeriesX,
