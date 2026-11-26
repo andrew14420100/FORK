@@ -268,17 +268,9 @@ limits them. This scales the displayed image; it does not change the
 console render resolution or the swap-chain buffers. With the variable
 unset, window sizing is unchanged.
 
-Input: XInput pads. With none connected the keyboard is a pad while the
-title's window has focus:
-
-| Keys | Pad |
-|------|-----|
-| W A S D / I J K L | left / right stick |
-| arrows | D-pad |
-| Enter, Backspace, X, Y | A, B, X, Y |
-| Q / E, Z / C | shoulders, triggers |
-| F / H | stick clicks |
-| Esc, Tab | Menu, View |
+Input: XInput pads, and the keyboard and mouse as one more pad while the
+title's window has focus (both at once by default). The layouts, the mouse's
+settings and how to change single keys: [README.md](../README.md#keyboard-and-mouse).
 
 ## Commands
 

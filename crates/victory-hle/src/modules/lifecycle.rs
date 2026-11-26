@@ -261,6 +261,19 @@ extern "system" fn window_proc(
     if message == wm::WM_SYSCOMMAND && wparam & 0xFFF0 == wm::SC_KEYMENU as usize {
         return 0;
     }
+    // The mouse is the camera while captured (`gameinput`): no cursor over
+    // the picture. Wheel turns reach the stand-in pad, and the title too.
+    if message == wm::WM_SETCURSOR
+        && lparam & 0xFFFF == wm::HTCLIENT as isize
+        && super::gameinput::mouse_captured()
+    {
+        // SAFETY: plain call; no cursor.
+        unsafe { wm::SetCursor(std::ptr::null_mut()) };
+        return 1;
+    }
+    if message == wm::WM_MOUSEWHEEL {
+        super::gameinput::wheel_turned(i32::from((wparam >> 16) as u16 as i16));
+    }
     // SAFETY: the procedure `hook` stored, called the way the system would.
     unsafe {
         let title = wm::GetPropW(hwnd, TITLE_PROC);

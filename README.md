@@ -126,6 +126,56 @@ Commands, debugging switches and upstream's own description:
 [docs/README-fxceless.md](docs/README-fxceless.md). Every `VICTORY_...` switch is
 described in a comment where it is read.
 
+## Keyboard and mouse
+
+The title only knows a gamepad, so the keyboard and the mouse are turned into
+one (beside any real pad, which keeps working). **Click in the window** to
+capture the mouse: the cursor is hidden and the mouse turns the camera.
+**F1** lets it go (and takes it again); so does switching to another window.
+
+| Keyboard / mouse | Pad |
+|---|---|
+| W A S D | left stick (move) |
+| Mouse | right stick (camera) |
+| Left Alt (held) | left stick at half (walk) |
+| Left Shift | left stick click (L3, sprint in many titles) |
+| Left / right mouse button | RT / LT |
+| Middle mouse button, V | right stick click (R3) |
+| Mouse back / forward buttons | LB / RB |
+| Space, Enter | A |
+| Left Ctrl, Backspace | B |
+| R | X |
+| F | Y |
+| Q / E | LB / RB |
+| Z / C | LT / RT |
+| Arrows, mouse wheel up / down | D-pad |
+| Esc | Menu |
+| Tab, M | View |
+
+Changing it (`-More @{...}` with `scripts\play.ps1`):
+
+| Switch | What it does |
+|---|---|
+| `VICTORY_KEYMAP=pc,Space=X,LShift=A,G=none` | Changes single keys of the layout above: `Key=Target`, comma separated; `none` takes a key's targets away. `VICTORY_KEYMAP=classic` is the older layout (I J K L for the camera, Enter/Backspace/X/Y for A/B/X/Y) |
+| `VICTORY_MOUSE_SENS=1.5` | Mouse sensitivity (default 1): the camera turns at its fastest when the mouse moves 1500 pixels a second divided by this |
+| `VICTORY_MOUSE_DEAD_ZONE=0.2` | The title's own stick dead zone, jumped over so that small movements turn the camera (0 to 0.9): raise it if slow movements do nothing, lower it if the camera drifts or jumps |
+| `VICTORY_MOUSE_CURVE=0.5` | How the stick follows the mouse's speed (0.5 undoes a title's squared stick curve; 1 is straight) |
+| `VICTORY_MOUSE_SMOOTH=40` | Milliseconds the mouse's speed is averaged over (0 for none) |
+| `VICTORY_MOUSE_INVERT=1` | Moving the mouse up looks down |
+| `VICTORY_MOUSE=0` | No mouse: it is never captured |
+
+Key names: letters, digits, `Space`, `Enter`, `Esc`, `Tab`, `Back`, `Up`,
+`Down`, `Left`, `Right`, `LShift`, `RShift`, `LCtrl`, `RCtrl`, `LAlt`, `RAlt`,
+`CapsLock`, `F2` to `F12`, `Mouse1` to `Mouse5` (left, right, middle, back,
+forward), `WheelUp`, `WheelDown`, or a virtual key in hex (`0xC0`). Targets:
+`A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `LS`/`RS` (stick clicks), `Up`,
+`Down`, `Left`, `Right` (D-pad), `Menu`, `View`, `LUp`, `LDown`, `LLeft`,
+`LRight`, `RUp`, `RDown`, `RLeft`, `RRight` (the sticks), `Walk`.
+
+A mouse turns a console title's camera through its stick, so it is not as exact
+as in a PC game: the faster the mouse moves, the faster the camera turns, up to
+the title's own top speed.
+
 ## What is different here
 
 In short; the reasons and the measurements are in [docs/findings.md](docs/findings.md).
