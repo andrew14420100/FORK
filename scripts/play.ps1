@@ -3,6 +3,10 @@
 # -Safe         without the newer, faster ways (the first thing to try when something is wrong)
 # -RayTracing   the title's own ray-traced indirect light: lit interiors, about a third slower
 # -Build        target\diag (the default, the build all measurements are of) or target\release
+# -Output       the size the title renders to itself, e.g. -Output 1920x1080 (about 16 ms less card time)
+# -SeriesS      the Series S profile (1080p, a softer picture, about 5 ms faster)
+# -NoPorts      leaves renderer patches 1, 2, 5, 6 and 7 off (on by default unless -Safe)
+# -NoNvidia     leaves out what is set for an NVIDIA card (the card picked by name, windows in its memory)
 # -More         other settings: -More @{VICTORY_PANEL='1'}
 # Run it from a normal window, not as administrator: the driver then keeps its shader cache elsewhere.
 param(
@@ -10,6 +14,10 @@ param(
     [switch]$Safe,
     [switch]$RayTracing,
     [ValidateSet('diag', 'release')][string]$Build = 'diag',
+    [ValidatePattern('^\d+x\d+$')][string]$Output,
+    [switch]$SeriesS,
+    [switch]$NoPorts,
+    [switch]$NoNvidia,
     [hashtable]$More = @{}
 )
 $settings = @{
@@ -22,8 +30,38 @@ if ($Safe) {
     $settings.VICTORY_UNDER_WIDE = '0'; $settings.VICTORY_LAND_ECHO = '0'
 } else {
     $settings.VICTORY_THIN = '1'; $settings.VICTORY_JOIN_PARTS = '8'; $settings.VICTORY_UPLOAD_AHEAD = '1'
+    if (-not $NoPorts) {
+        # Renderer patches 1, 2, 5, 6, 7: what every measurement in README.md was made with.
+        # Patch 5 changes the translated shaders' key: run `victory shaders` once with it on.
+        $settings.VICTORY_PORT_CONSTANTS = '1'; $settings.VICTORY_PORT_DESCRIPTORS = '1'
+        $settings.VICTORY_PORT_CBV = '1'; $settings.VICTORY_PORT_GUARD = '1'; $settings.VICTORY_PORT_JOURNAL = '1'
+    }
 }
 if ($RayTracing) { $settings.VICTORY_BVH_BUILDER = '1' }
+if ($Output) { $settings.VICTORY_OUTPUT = $Output }
+
+# The card: the settings above were measured on an AMD RX 7900 XTX (24 GB).
+$cards = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$nvidia = $cards | Where-Object { $_ -match 'NVIDIA' } | Select-Object -First 1
+if ($nvidia -and -not $NoNvidia) {
+    Write-Host "NVIDIA card: $nvidia (settings for NVIDIA; -NoNvidia leaves them out)"
+    # A PC with a second card (the processor's own) is told which one to use.
+    $settings.VICTORY_D3D12_ADAPTER = 'NVIDIA'
+    if (-not $Safe) {
+        # Windows outside buffers in the card's memory, filled by the CPU through
+        # the resizable BAR (the runtime checks for it and falls back): no copy of
+        # them in the PC's memory and none to send up each frame. Only while a
+        # fifth of the card's memory is free (crates/victory-gpu/src/shadow.rs).
+        $settings.VICTORY_WINDOWS_BAR_MB = '2048'
+    }
+}
+
+# Memory: the title's address space and the layer's copies take 37-45 GB (README.md).
+$ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+if ($ramGB -lt 48) {
+    Write-Host "This PC has $ramGB GB of RAM; the layer uses 37-45 GB, and past it Windows pages to disk (a few fps)."
+    if (-not $SeriesS) { Write-Host "  -SeriesS uses the least. Close browsers and other programs first." }
+}
 foreach ($k in $More.Keys) { $settings[$k] = $More[$k] }
 
 $victory = Join-Path $PSScriptRoot "..\target\$Build\victory.exe"
@@ -42,4 +80,5 @@ if ($discarded) {
 }
 $Exe = (Resolve-Path $Exe).Path
 Push-Location (Join-Path $PSScriptRoot '..')   # victory.toml is looked for here
-try { & $victory run $Exe --execute } finally { Pop-Location }
+$console = if ($SeriesS) { 'series-s' } else { 'series-x' }
+try { & $victory run $Exe --execute --console $console } finally { Pop-Location }
